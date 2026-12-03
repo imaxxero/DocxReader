@@ -10,7 +10,7 @@ DocxReader's original source, tests and build scripts use GPL-3.0-or-later. The 
 | miniz 3.1.2 | `third_party/miniz/`. ZIP and inflate code compiled into the DLL. `miniz_export.h` is a local static-build shim. | MIT, with a public-domain dedication also present in the upstream source. The ZIP reader carries the additional credit reproduced below. [Terms](third_party/miniz/LICENSE) · [Source](https://github.com/richgel999/miniz/tree/3.1.2) |
 | libc++, libc++abi, libunwind | C++ runtime components from Zig 0.15.2 | Apache-2.0 WITH LLVM-exception. The supplied notices also retain historical terms. [libc++](third_party/toolchain/libcxx.txt) · [libc++abi](third_party/toolchain/libcxxabi.txt) · [libunwind](third_party/toolchain/libunwind.txt) |
 | MinGW-w64 and winpthreads | Windows headers and static runtime support supplied by Zig | MinGW-w64 uses ZPL-2.1 with file-specific exceptions. The bundled winpthreads notice uses MIT terms. [MinGW-w64](third_party/toolchain/MinGW-w64.txt) · [winpthreads](third_party/toolchain/Winpthreads.txt) |
-| MinGW-w64 Control Flow Guard support | `third_party/toolchain/cfguard/guard_dispatch.S` and `loadcfg.S`, assembled into the x64 DLL | Both files carry a public-domain dedication and warranty disclaimer. [Dispatcher](https://github.com/mingw-w64/mingw-w64/blob/v13.0.0/mingw-w64-crt/cfguard/guard_dispatch.S) · [Load configuration](https://github.com/mingw-w64/mingw-w64/blob/master/mingw-w64-crt/crt/loadcfg.S) |
+| MinGW-w64 Control Flow Guard support | `third_party/toolchain/cfguard/guard_dispatch.S` (x64) and `loadcfg.S` (x86, x64 and ARM64) | Both files carry a public-domain dedication and warranty disclaimer. [Dispatcher](https://github.com/mingw-w64/mingw-w64/blob/v13.0.0/mingw-w64-crt/cfguard/guard_dispatch.S) · [Load configuration](https://github.com/mingw-w64/mingw-w64/blob/master/mingw-w64-crt/crt/loadcfg.S) |
 | Zig 0.15.2 | Build tool and distribution of the target library sources | Zig's own code uses MIT terms. LLVM and target libraries have their respective licenses above. [Zig license](third_party/toolchain/Zig.txt) · [Toolchain sources](https://github.com/ziglang/zig/tree/0.15.2/lib) |
 
 Windows supplies the imported system DLLs, including XmlLite. Notepad++, Microsoft Word, Windows libraries and the compiler are distributed separately from this plugin. Test documents for the public suite are generated from the project’s own fixture recipes.
@@ -41,3 +41,77 @@ The following notice accompanies `miniz_zip.c`. Keep it with redistributions of 
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
+
+## gdtoa
+
+The Windows runtime from Zig 0.15.2 includes the following gdtoa source notices. The permission and warranty terms below accompany the listed copyright notices. [Toolchain source](https://github.com/ziglang/zig/tree/0.15.2/lib/libc/mingw/gdtoa)
+
+`dmisc.c`, `g__fmt.c`, `gethex.c`, `gmisc.c`, `sum.c`, `gdtoa.h`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 1998 by Lucent Technologies
+> All Rights Reserved
+
+`hd_init.c`, `hexnan.c`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 2000 by Lucent Technologies
+> All Rights Reserved
+
+`misc.c`, `smisc.c`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 1998, 1999 by Lucent Technologies
+> All Rights Reserved
+
+`strtodg.c`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 1998-2001 by Lucent Technologies
+> All Rights Reserved
+
+`strtodnrp.c`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 2004 by David M. Gay.
+> All Rights Reserved
+> Based on material in the rest of /netlib/fp/gdota.tar.gz,
+> which is copyright (C) 1998, 2000 by Lucent Technologies.
+
+`strtopx.c`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 1998, 2000 by Lucent Technologies
+> All Rights Reserved
+
+`gdtoaimp.h`
+
+> The author of this software is David M. Gay.
+>
+> Copyright (C) 1998-2000 by Lucent Technologies
+> All Rights Reserved
+
+> Permission to use, copy, modify, and distribute this software and
+> its documentation for any purpose and without fee is hereby
+> granted, provided that the above copyright notice appear in all
+> copies and that both that the copyright notice and this
+> permission notice and warranty disclaimer appear in supporting
+> documentation, and that the name of Lucent or any of its entities
+> not be used in advertising or publicity pertaining to
+> distribution of the software without specific, written prior
+> permission.
+>
+> LUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+> INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+> IN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY
+> SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER
+> IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+> ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+> THIS SOFTWARE.

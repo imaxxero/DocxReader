@@ -1,0 +1,48 @@
+name: DocxReader 1.1.2 native ARM64 validation
+on:
+  workflow_dispatch:
+    inputs:
+      notepad_debug_id:
+        description: Official Notepad++.MSVC.ARM64.Debug Actions artifact ID
+        required: true
+        type: string
+      wingup_debug_id:
+        description: Official gup_exe_arm64_dbg Actions artifact ID
+        required: true
+        type: string
+      candidate_artifact_id:
+        description: Optional same-repository Actions artifact containing the exact ARM64 release ZIP at its root
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native:
+    runs-on: windows-11-arm
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Fetch and verify official test tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_ID: ${{ inputs.candidate_artifact_id }}
+        run: ./.github/scripts/arm64-inputs.ps1
+      - name: Verify the frozen candidate and run native parser and GUI tests
+        run: ./.github/scripts/arm64-runtime.ps1
+      - name: Fetch official ARM64 debug host and updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NPP_DEBUG_ID: ${{ inputs.notepad_debug_id }}
+          GUP_DEBUG_ID: ${{ inputs.wingup_debug_id }}
+        run: ./.github/scripts/arm64-inputs.ps1 -DebugTools
+      - name: Exercise Plugins Admin install, update and remove
+        run: ./.github/scripts/arm64-runtime.ps1 -Lifecycle
+

@@ -33,4 +33,4 @@ Get-FileHash -LiteralPath $zip,$dll
 .\tests\run.ps1 -Architecture $arch -NotepadExe $npp -Dll $dll -Mode dark
 ```
 
-Set `$zip`, `$zig` and `$npp` to the files on that machine. Record the hashes, host version and exit status. Repeat the Plugins Admin install, update (when a previous compatible package exists) and remove sequence with matching debug host and updater. Preserve logs privately. ARM64 runtime verification is pending. [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+Set `$zip`, `$zig` and `$npp` to the files on that machine. Record the hashes, host version and exit status. Repeat the Plugins Admin install, update (when a previous compatible package exists) and remove sequence with matching debug host and updater. The 1.1.2 ARM64 build passed native parser, UBSan, portable host, large export and Plugins Admin tests. [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

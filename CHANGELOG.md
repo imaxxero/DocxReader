@@ -1,10 +1,11 @@
 # Changelog
 
-## 1.1.2 (unreleased)
+## 1.1.2
 
-- Build Windows x86, x64 and ARM64 packages from the same reader. Keep the existing package and document limits.
-- Select the CFG load configuration for each target. Verify pointer widths, plugin ABI, PE format and the target-specific CFG fields.
+- Add Windows x86 and ARM64 packages alongside x64.
+- Use the Control Flow Guard configuration for each architecture.
 - Correct the architecture-specific About text and the Win32 GUI test callback.
+- Include the gdtoa copyright and license notices in every package.
 
 ## 1.1.1
 
