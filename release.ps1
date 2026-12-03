@@ -1,5 +1,7 @@
 [CmdletBinding()]
 param(
+    [ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
+    [switch]$PackageOnly,
     [string]$NotepadExe = "$PSScriptRoot/.tools/npp-8.9.9.1/notepad++.exe",
     [string]$Zig = "$PSScriptRoot/.tools/compiler/zig-x86_64-windows-0.15.2/zig.exe",
     [System.Security.Cryptography.X509Certificates.X509Certificate2]$SigningCertificate,
@@ -8,10 +10,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$version = [version]'1.1.1.0'
-$hostFile = Get-Item -LiteralPath $NotepadExe
-if ([version]$hostFile.VersionInfo.FileVersion -lt [version]'8.9.9.1') {
-    throw 'Release validation requires Notepad++ 8.9.9.1 or newer.'
+$version = [version]'1.1.2.0'
+if (!$PackageOnly) {
+    $hostFile = Get-Item -LiteralPath $NotepadExe
+    if ([version]$hostFile.VersionInfo.FileVersion -lt [version]'8.9.9.1') {
+        throw 'Release validation requires Notepad++ 8.9.9.1 or newer.'
+    }
 }
 $buildRoot = (New-Item -ItemType Directory -Force "$PSScriptRoot/build").FullName
 $stage = Join-Path $buildRoot ('release-' + [guid]::NewGuid().ToString('N'))
@@ -20,10 +24,11 @@ try {
     foreach ($entry in 'src','third_party','tests','docs','README.md','BUILD.md','CHANGELOG.md','CONTRIBUTING.md','SECURITY.md','LICENSE','THIRD_PARTY_NOTICES.md','build.ps1') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $entry) -Destination $stage -Recurse
     }
-    & "$stage/build.ps1" -Zig $Zig -Tests
+    & "$stage/build.ps1" -Architecture $Architecture -Zig $Zig -Tests:(!$PackageOnly)
     $dist = (New-Item -ItemType Directory "$stage/dist").FullName
     $dll = Join-Path $dist 'DocxReader.dll'
-    Copy-Item -LiteralPath "$stage/build/DocxReader.dll" -Destination $dll
+    $bin = if ($Architecture -eq 'x64') { "$stage/build" } else { "$stage/build/$Architecture" }
+    Copy-Item -LiteralPath "$bin/DocxReader.dll" -Destination $dll
     if ([version](Get-Item -LiteralPath $dll).VersionInfo.FileVersion -ne $version) { throw 'Wrong release version.' }
     if ($SigningCertificate) {
         $signature = Set-AuthenticodeSignature -LiteralPath $dll -Certificate $SigningCertificate -HashAlgorithm SHA256
@@ -33,10 +38,10 @@ try {
         throw 'A trusted publisher signature was requested.'
     }
     $verified = (Get-FileHash -LiteralPath $dll).Hash
-    & "$stage/tests/pe.ps1" -Dll $dll
-    & "$stage/tests/run.ps1" -NotepadExe $hostFile.FullName -Dll $dll
+    & "$stage/tests/pe.ps1" -Architecture $Architecture -Dll $dll
+    if (!$PackageOnly) { & "$stage/tests/run.ps1" -Architecture $Architecture -NotepadExe $hostFile.FullName -Dll $dll }
     if ((Get-FileHash -LiteralPath $dll).Hash -ne $verified) { throw 'Tested DLL changed.' }
-    $base = "DocxReader-$($version.ToString(3))-x64"
+    $base = "DocxReader-$($version.ToString(3))-$Architecture"
 
     $files = [ordered]@{
         'DocxReader.dll' = 'dist/DocxReader.dll'
@@ -99,10 +104,11 @@ try {
             [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('DocxReader.dll'), $extracted)
         } finally { $archive.Dispose() }
     }
-    & "$stage/tests/pe.ps1" -Dll $extracted
-    & "$stage/tests/run.ps1" -NotepadExe $hostFile.FullName -Dll $extracted
+    & "$stage/tests/pe.ps1" -Architecture $Architecture -Dll $extracted
+    if (!$PackageOnly) { & "$stage/tests/run.ps1" -Architecture $Architecture -NotepadExe $hostFile.FullName -Dll $extracted }
     $parent = (New-Item -ItemType Directory -Force "$PSScriptRoot/dist").FullName
-    $output = Join-Path $parent $version.ToString(3)
+    $versionDir = (New-Item -ItemType Directory -Force (Join-Path $parent $version.ToString(3))).FullName
+    $output = Join-Path $versionDir $Architecture
     if ([IO.Directory]::Exists($output)) {
         $published = @(Get-ChildItem -LiteralPath $output -Force | ForEach-Object Name)
         if (Compare-Object $published @('DocxReader.dll', "$base-plugins-admin.zip", 'SHA256SUMS.txt')) {
@@ -116,7 +122,7 @@ try {
     } else {
         [IO.Directory]::Move($dist, $output)
     }
-    Write-Host "PASS verified release $version $verified"
+    Write-Host "Packaged $Architecture $version $verified (package-only mode: $PackageOnly)"
 } finally {
     $owned = Get-Item -LiteralPath $stage
     if ($owned.Parent.FullName -ne $buildRoot -or $owned.Name -notmatch '^release-[0-9a-f]{32}$' -or

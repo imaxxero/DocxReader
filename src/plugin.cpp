@@ -15,12 +15,24 @@
 #include <memory>
 #include <stdexcept>
 #include <thread>
+#include <type_traits>
 #include <vector>
 #include <unordered_set>
 #include <optional>
 #include <unordered_map>
 
 namespace {
+
+static_assert(sizeof(WPARAM) == sizeof(void*) && sizeof(LPARAM) == sizeof(void*) &&
+              sizeof(LRESULT) == sizeof(void*) && sizeof(Sci_Position) == sizeof(void*));
+static_assert(sizeof(NppData) == 3 * sizeof(HWND) && alignof(NppData) == alignof(HWND));
+static_assert(sizeof(FuncItem) == (sizeof(void*) == 4 ? 144 : 152));
+static_assert(std::is_same_v<decltype(&setInfo), PFUNCSETINFO> &&
+              std::is_same_v<decltype(&getName), PFUNCGETNAME> &&
+              std::is_same_v<decltype(&beNotified), PBENOTIFIED> &&
+              std::is_same_v<decltype(&messageProc), PMESSAGEPROC> &&
+              std::is_same_v<decltype(&getFuncsArray), PFUNCGETFUNCSARRAY> &&
+              std::is_same_v<decltype(&isUnicode), BOOL (__cdecl*)()>);
 
 constexpr wchar_t name[] = L"DocxReader";
 constexpr wchar_t workerWindowClass[] = L"DocxReader.Worker.1";
@@ -845,7 +857,7 @@ void exportTxt() { command([] { instance()->save(false); }); }
 void exportMd() { command([] { instance()->save(true); }); }
 void configure() { command([] { instance()->configure(); }); }
 void about() {
-    message(L"DocxReader 1.1.1 (x64)\nOffline DOCX text previews for Notepad++\n"
+    message(L"DocxReader 1.1.2\nOffline DOCX text previews for Notepad++\n"
             L"Settings apply to newly opened or reloaded documents.\n"
             L"Assign an open shortcut in Settings > Shortcut Mapper > Plugin commands.");
 }

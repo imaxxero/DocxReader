@@ -8,15 +8,15 @@ Open a local `.docx` with **Ctrl+O** or drop it into Notepad++. DocxReader autom
 
 | Component | Release coverage |
 | --- | --- |
-| Windows | Windows 11 x64. Local NTFS was used for export tests. |
-| Notepad++ | x64. The release host was 8.9.9.1. Version 8.9.3 received backward-compatibility checks only. |
-| Runtime | One native DLL (851 KiB). The ZIP reader is compiled in. Windows supplies the XML reader and other system libraries. |
+| Windows | Windows targets: x64, x86 (Win32), ARM64. Local NTFS is used for export tests. |
+| Notepad++ | Use the package matching the editor architecture. Candidate validation uses 8.9.9.1. ARM64 runtime verification is pending. |
+| Runtime | One native DLL. The ZIP reader is compiled in. Windows supplies the XML reader and other system libraries. |
 
-Extraction runs on a worker thread. On the release test machine, a 6,000-paragraph fixture took about 51 ms to read and write all three text outputs (median of 21 runs, including process startup). Document structure and hardware affect the result.
+Extraction runs on a worker thread. In the 1.1.1 x64 benchmark, a 6,000-paragraph fixture took about 51 ms to read and write all three text outputs (median of 21 runs, including process startup). Document structure and hardware affect the result.
 
 ## Manual installation
 
-1. Download `DocxReader-1.1.1-x64-plugins-admin.zip` and `SHA256SUMS.txt` from the same release. Run `Get-FileHash .\DocxReader-1.1.1-x64-plugins-admin.zip -Algorithm SHA256` in PowerShell and compare the result with the **ZIP** line. The DLL is unsigned. The checksum identifies the file when obtained from a trusted source.
+1. Choose the Plugins Admin ZIP for your editor architecture. Compare its SHA-256 with the ZIP entry in the matching release manifest using `Get-FileHash`. The candidate DLLs are unsigned.
 2. Close Notepad++. Under the folder containing `notepad++.exe`, create `plugins\DocxReader`. Extract the **contents** of the ZIP there, including the license files. The resulting path must be `plugins\DocxReader\DocxReader.dll`.
 3. Start Notepad++ and check that **Plugins → DocxReader → Open DOCX…** appears. Open a local document and try **Ctrl+F** in the preview.
 

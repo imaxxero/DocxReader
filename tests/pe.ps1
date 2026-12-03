@@ -1,19 +1,29 @@
 [CmdletBinding()]
-param([string]$Dll = "$PSScriptRoot/../dist/1.1.1/DocxReader.dll")
+param([ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
+      [string]$Dll)
 
 $ErrorActionPreference = 'Stop'
+if (!$Dll) {
+    $bin = if ($Architecture -eq 'x64') { 'build' } else { "build/$Architecture" }
+    $Dll = "$PSScriptRoot/../$bin/DocxReader.dll"
+}
 $name = (Get-Item -LiteralPath $Dll).FullName
 $bytes = [IO.File]::ReadAllBytes($name)
 $pe = [BitConverter]::ToInt32($bytes, 0x3c)
 $opt = $pe + 24
+$is32 = $Architecture -eq 'x86'
+$machine = @{ x64=0x8664; x86=0x14c; arm64=0xaa64 }[$Architecture]
+$magic = if ($is32) { 0x10b } else { 0x20b }
+$dirs = $opt + $(if ($is32) { 96 } else { 112 })
+$requiredFlags = if ($is32) { 0x0140 } else { 0x0160 }
 if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or
-    [BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664 -or
-    [BitConverter]::ToUInt16($bytes, $opt) -ne 0x20b -or
+    [BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine -or
+    [BitConverter]::ToUInt16($bytes, $opt) -ne $magic -or
     -not ([BitConverter]::ToUInt16($bytes, $pe + 22) -band 0x2000)) {
-    throw 'The build is not an x64 PE DLL.'
+    throw "Incorrect PE format or machine for $Architecture."
 }
 $flags = [BitConverter]::ToUInt16($bytes, $opt + 70)
-if (($flags -band 0x0160) -ne 0x0160) { throw 'Missing ASLR, high-entropy VA or NX compatibility.' }
+if (($flags -band $requiredFlags) -ne $requiredFlags) { throw 'Missing ASLR, high-entropy VA or NX compatibility.' }
 $sections = $opt + [BitConverter]::ToUInt16($bytes, $pe + 20)
 $count = [BitConverter]::ToUInt16($bytes, $pe + 6)
 
@@ -34,13 +44,20 @@ function Read-PeName([int]$Offset) {
     [Text.Encoding]::ASCII.GetString($bytes, $Offset, $end - $Offset)
 }
 
-$loadConfig = To-Offset ([BitConverter]::ToUInt32($bytes, $opt + 112 + 8 * 10))
-if (!($flags -band 0x4000) -or [BitConverter]::ToUInt32($bytes, $loadConfig) -lt 148 -or
-    ([BitConverter]::ToUInt32($bytes, $loadConfig + 144) -band 0x500) -ne 0x500) { throw 'Missing CFG instrumentation.' }
-foreach ($offset in 112,120,128,136) {
-    if (![BitConverter]::ToUInt64($bytes, $loadConfig + $offset)) { throw "Missing CFG load configuration field $offset." }
+$loadConfig = To-Offset ([BitConverter]::ToUInt32($bytes, $dirs + 8 * 10))
+$guardFlagsOffset = if ($is32) { 88 } else { 144 }
+if (!($flags -band 0x4000) -or [BitConverter]::ToUInt32($bytes, $loadConfig) -lt ($guardFlagsOffset+4) -or
+    ([BitConverter]::ToUInt32($bytes, $loadConfig + $guardFlagsOffset) -band 0x500) -ne 0x500) { throw 'Missing CFG instrumentation.' }
+$cfgBase = if ($is32) { 72 } else { 112 }
+$stride = if ($is32) { 4 } else { 8 }
+foreach ($index in 0..3) {
+    $offset = $loadConfig + $cfgBase + $stride * $index
+    $value = if ($is32) { [BitConverter]::ToUInt32($bytes,$offset) } else { [BitConverter]::ToUInt64($bytes,$offset) }
+    $expected = $index -ne 1 -or $Architecture -eq 'x64'
+    if ([bool]$value -ne $expected) { throw "Invalid CFG field $index for $Architecture." }
 }
-$export = To-Offset ([BitConverter]::ToUInt32($bytes, $opt + 112))
+if (![BitConverter]::ToUInt32($bytes,$dirs + 8 * 5 + 4)) { throw 'Missing base relocations.' }
+$export = To-Offset ([BitConverter]::ToUInt32($bytes, $dirs))
 $exportCount = [BitConverter]::ToUInt32($bytes, $export + 24)
 $exportNames = To-Offset ([BitConverter]::ToUInt32($bytes, $export + 32))
 $exports = for ($i = 0; $i -lt $exportCount; $i++) {
@@ -50,7 +67,7 @@ if (Compare-Object @('beNotified', 'getFuncsArray', 'getName', 'isUnicode', 'mes
     throw 'The Notepad++ plugin exports are incorrect.'
 }
 
-$entry = To-Offset ([BitConverter]::ToUInt32($bytes, $opt + 120))
+$entry = To-Offset ([BitConverter]::ToUInt32($bytes, $dirs + 8))
 $imports = while ($address = [BitConverter]::ToUInt32($bytes, $entry + 12)) {
     Read-PeName (To-Offset $address)
     $entry += 20
@@ -60,7 +77,9 @@ foreach ($imported in $imports) {
         throw "Unexpected imported DLL $imported."
     }
 }
-if ((Get-Item -LiteralPath $name).VersionInfo.FileVersion -ne '1.1.1.0') { throw 'Missing DLL version.' }
-Write-Host "PASS PE32+ x64, ASLR/NX/CFG, version 1.1.1.0 and six plugin exports"
+$version = (Get-Item -LiteralPath $name).VersionInfo
+if ($version.FileVersion -ne '1.1.2.0' -or $version.ProductVersion -ne '1.1.2.0' -or
+    $version.OriginalFilename -cne 'DocxReader.dll' -or $version.ProductName -cne 'DocxReader') { throw 'Incorrect DLL metadata.' }
+Write-Host "PASS $Architecture PE, ASLR/NX/CFG, version 1.1.2.0 and six plugin exports"
 Write-Host "PASS system imports only ($($imports -join ', '))"
 Write-Host "$($bytes.Length) bytes, SHA-256 $((Get-FileHash -LiteralPath $name).Hash)"

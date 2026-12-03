@@ -1,10 +1,10 @@
 [CmdletBinding()]
-param([string]$LegacyHost)
+param([ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64', [string]$LegacyHost)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$dist = Join-Path $root 'dist/1.1.1'
-$base = 'DocxReader-1.1.1-x64'
+$dist = Join-Path $root "dist/1.1.2/$Architecture"
+$base = "DocxReader-1.1.2-$Architecture"
 $expected = @('DocxReader.dll', "$base-plugins-admin.zip")
 $lines = @(Get-Content -LiteralPath "$dist/SHA256SUMS.txt")
 if ($lines.Count -ne $expected.Count) { throw 'Incomplete release manifest.' }

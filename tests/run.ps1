@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
+    [ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
     [string]$NotepadExe,
-    [string]$Dll = "$PSScriptRoot/../build/DocxReader.dll",
+    [string]$Dll,
     [ValidateSet('light', 'dark', 'baseline')]
     [string]$Mode = 'light',
     [switch]$KeepArtifacts
@@ -9,6 +10,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$bin = if ($Architecture -eq 'x64') { "$root/build" } else { "$root/build/$Architecture" }
+if (!$Dll) { $Dll = "$bin/DocxReader.dll" }
 $run = Join-Path $root ('build/test-' + [guid]::NewGuid().ToString('N'))
 $fixtures = Join-Path $run 'generated'
 New-Item -ItemType Directory -Force -Path $run | Out-Null
@@ -22,11 +25,15 @@ try {
     New-Item -ItemType Junction -Path $junction -Target $parentCopy.FullName | Out-Null
     $before = Get-ChildItem -LiteralPath $fixtures -Filter '*.docx' -File | Get-FileHash
 
-    & "$root/build/parser-tests.exe" $fixtures "$run/parser-export.txt" $corpus
+    & "$bin/parser-tests.exe" $fixtures "$run/parser-export.txt" $corpus
     if ($LASTEXITCODE) { throw 'Parser tests failed.' }
 
     if ($NotepadExe) {
         $source = Get-Item -LiteralPath $NotepadExe
+        $hostBytes = [IO.File]::ReadAllBytes($source.FullName)
+        $machine = [BitConverter]::ToUInt16($hostBytes, [BitConverter]::ToInt32($hostBytes, 60) + 4)
+        if ($machine -ne @{x64=0x8664; x86=0x14c; arm64=0xaa64}[$Architecture]) { throw 'Host architecture mismatch.' }
+        & "$PSScriptRoot/pe.ps1" -Architecture $Architecture -Dll $Dll
         $hostDir = Join-Path $run 'notepad'
         $hostFixtures = Join-Path $run 'fixtures'
         $pluginDir = Join-Path $hostDir 'plugins/DocxReader'
@@ -68,7 +75,7 @@ try {
             $recovery.Save((Join-Path $hostDir 'recovery-session.xml'))
         }
         Write-Host "Notepad++ $($source.VersionInfo.FileVersion), $Mode mode"
-        & "$root/build/notepad-tests.exe" "$hostDir/notepad++.exe" $hostFixtures $Mode
+        & "$bin/notepad-tests.exe" "$hostDir/notepad++.exe" $hostFixtures $Mode
         if ($LASTEXITCODE) { throw "Notepad++ tests failed. Test files: $run" }
         if ($Mode -ne 'baseline' -and
             (Get-Content -LiteralPath "$hostDir/plugins/Config/DocxReader.ini" -Raw) -notmatch 'ShowImageAlt=1') {

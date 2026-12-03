@@ -1,27 +1,36 @@
-# Build on Windows x64
+# Windows build and validation
 
-Use PowerShell, a local NTFS workspace and the Windows x86_64 distribution of Zig **0.15.2**. Its archive SHA-256 is `3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c`. The build uses Zig's C/C++ compiler, resource compiler, linker and Windows target libraries. All project headers and miniz sources are vendored. [Zig 0.15.2](https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip)
+Use PowerShell and Zig **0.15.2**. The official Windows x64 compiler archive has SHA-256 `3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c`. Zig includes its linker, target libraries and resource compiler. All plugin sources and headers are vendored. [Zig download](https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip)
 
-Extract Zig and, for host tests, a portable Notepad++ 8.9.9.1 x64 distribution. Run these commands from the repository root. Set the two variables to the executables you extracted. The examples assume both parent folders are under `.tools`.
+Choose `x64` (default), `x86` or `arm64`. The plugin and both test executables target the selected architecture. Supply an official portable host of the same architecture, version 8.9.9.1 or later. Keep its XML models alongside the executable.
 
 ```powershell
+$arch = 'x86'
 $zig = (Resolve-Path '.tools/zig-x86_64-windows-0.15.2/zig.exe').Path
-$npp = (Resolve-Path '.tools/npp-8.9.9.1/notepad++.exe').Path
-.\build.ps1 -Zig $zig -Tests
-.\tests\pe.ps1 -Dll .\build\DocxReader.dll
-.\tests\run.ps1
-.\tests\run.ps1 -NotepadExe $npp -Mode light
+$npp = (Resolve-Path '.tools/npp-x86/notepad++.exe').Path
+.\build.ps1 -Zig $zig -Architecture $arch -Tests
+.\tests\pe.ps1 -Architecture $arch
+.\release.ps1 -Zig $zig -Architecture $arch -NotepadExe $npp
+.\tests\distribution.ps1 -Architecture $arch
 ```
 
-Omit `-Tests` to build just the release-mode plugin. Output is `build/DocxReader.dll`. The parser suite generates its own DOCX files. The host test uses a separate portable profile and an isolated Windows desktop. Keep `langs.model.xml` and `stylers.model.xml` alongside the host executable. See [test coverage](docs/TESTING.md).
+The x64 build writes to `build/`. Other targets write to `build/<architecture>/`. Packaging writes separate manifests and deterministic ZIPs to `dist/1.1.2/<architecture>/`. Existing, different output is rejected. To prepare a cross-compiled candidate without running it, pass `-PackageOnly` to the release script. This performs the PE and ZIP checks and skips runtime validation. For reproducibility run packaging twice with identical sources, Zig and PowerShell/.NET versions and compare both manifest entries.
 
-## Packaging
+## Native ARM64 validation
+
+Use a Windows ARM64 machine or a GitHub Actions `windows-11-arm` runner. Copy the candidate ZIP, manifest, repository and a portable **ARM64** Notepad++ there. The x64 Windows Zig distribution can run under Windows emulation to build the ARM64 test programs. Run the following in a fresh checkout. The tests start their own portable host on an isolated desktop.
 
 ```powershell
-.\release.ps1 -Zig $zig -NotepadExe $npp
-.\tests\distribution.ps1
+$arch = 'arm64'
+if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Native ARM64 Windows required.' }
+.\build.ps1 -Architecture $arch -Zig $zig -Tests
+Expand-Archive -LiteralPath $zip -DestinationPath build/arm64-packed
+$dll = 'build/arm64-packed/DocxReader.dll'
+# Compare the ZIP and extracted DLL hashes with the candidate manifest.
+Get-FileHash -LiteralPath $zip,$dll
+.\tests\pe.ps1 -Architecture $arch -Dll $dll
+.\tests\run.ps1 -Architecture $arch -NotepadExe $npp -Dll $dll -Mode light
+.\tests\run.ps1 -Architecture $arch -NotepadExe $npp -Dll $dll -Mode dark
 ```
 
-The release script builds in a clean staging directory, tests the DLL, verifies each ZIP entry and tests the extracted DLL again. It writes `dist/1.1.1/` and refuses to replace a different existing candidate. The ZIP includes the English documentation and component notices. Its hash covers every file in the archive. Use the manifest accompanying the distribution to identify the exact asset.
-
-For the frozen 1.1.1 build the DLL SHA-256 is `c6403e3c104ad9033c3e82a858b5dbe825a69c9dbc4d202a251215f025fc208f`. Its production inputs are in `src/`, `third_party/` and `build.ps1`.
+Set `$zip`, `$zig` and `$npp` to the files on that machine. Record the hashes, host version and exit status. Repeat the Plugins Admin install, update (when a previous compatible package exists) and remove sequence with matching debug host and updater. Preserve logs privately. ARM64 runtime verification is pending. [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

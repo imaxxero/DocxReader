@@ -287,19 +287,21 @@ void testPreviewTransaction() {
     }
 }
 
+BOOL CALLBACK findSaveDialog(HWND hwnd, LPARAM data) {
+    wchar_t kind[32]{};
+    GetClassNameW(hwnd, kind, 32);
+    if (IsWindowVisible(hwnd) && std::wstring_view(kind) == L"#32770") {
+        *reinterpret_cast<HWND*>(data) = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
 void verifySaveProtection(HWND window, DWORD pid, UINT command, const std::filesystem::path& source) {
     postCommand(window, command);
     HWND dialog = nullptr;
     wait([&] {
-        EnumThreadWindows(GetWindowThreadProcessId(window, nullptr), [](HWND hwnd, LPARAM data) -> BOOL {
-            wchar_t kind[32]{};
-            GetClassNameW(hwnd, kind, 32);
-            if (IsWindowVisible(hwnd) && std::wstring_view(kind) == L"#32770") {
-                *reinterpret_cast<HWND*>(data) = hwnd;
-                return FALSE;
-            }
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(&dialog));
+        EnumThreadWindows(GetWindowThreadProcessId(window, nullptr), findSaveDialog, reinterpret_cast<LPARAM>(&dialog));
         return dialog && GetDlgItem(dialog, IDCANCEL);
     }, "Native save dialog did not open.");
     DWORD owner = 0;
